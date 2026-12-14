@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Portal Playground — Digital Aperture Science Test Chambers</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: #14181f;
+      color: #e6edf3;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    header {
+      background: #1c222d;
+      border-bottom: 2px solid #2d3646;
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      font-size: 15px;
+      color: #ffffff;
+    }
+    .brand span {
+      color: #38bdf8;
+    }
+    .tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    button.tool-btn {
+      background: #262f3d;
+      color: #cbd5e1;
+      border: 1.5px solid #3a4659;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    button.tool-btn:hover {
+      background: #313d4f;
+    }
+    button.tool-btn.active {
+      background: #0284c7;
+      color: #fff;
+      border-color: #38bdf8;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+    }
+    button.tool-btn.active[data-tool="orange"] {
+      background: #ea580c;
+      border-color: #fb923c;
+      box-shadow: 0 0 8px rgba(251, 146, 60, 0.4);
+    }
+    button.tool-btn.active[data-tool="build"] {
+      background: #10b981;
+      border-color: #6ee7b7;
+      color: #06281e;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.4);
+    }
+    button.clear-btn {
+      background: #7f1d1d;
+      color: #fecaca;
+      border: 1.5px solid #dc2626;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.clear-btn:active {
+      background: #991b1b;
+    }
+    .subbar {
+      background: #181d26;
+      padding: 4px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #94a3b8;
+      border-bottom: 1px solid #262e3b;
+    }
+    .gravity-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .gravity-control input[type="range"] {
+      width: 100px;
+      accent-color: #38bdf8;
+    }
+    #game-wrap {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      background: #e2e8f0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .bottom-panel {
+      background: #1c222d;
+      border-top: 2px solid #2d3646;
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      z-index: 10;
+    }
+    .dpad {
+      display: flex;
+      gap: 12px;
+    }
+    .ctrl-btn {
+      background: #2b3545;
+      color: #f8fafc;
+      border: 2px solid #475569;
+      border-radius: 10px;
+      min-width: 72px;
+      height: 48px;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #0f172a;
+    }
+    .ctrl-btn:active, .ctrl-btn.pressed {
+      background: #0284c7;
+      border-color: #38bdf8;
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0f172a;
+    }
+    .jump-btn {
+      min-width: 105px;
+      background: #334155;
+    }
+    .hint-text {
+      font-size: 11px;
+      color: #94a3b8;
+      text-align: center;
+    }
+    @media (max-width: 600px) {
+      .hint-text { display: none; }
+      .ctrl-btn { min-width: 64px; height: 46px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <svg width="20" height="20" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#38bdf8" stroke-width="6"/>
+        <g fill="#ffffff" id="logo-blades"></g>
+      </svg>
+      PORTAL <span>PLAYGROUND</span>
+    </div>
+
+    <div class="tools" id="tool-menu">
+      <button class="tool-btn active" data-tool="drag">Drag</button>
+      <button class="tool-btn" data-tool="build">Build</button>
+      <button class="tool-btn" data-tool="blue">Blue Portal</button>
+      <button class="tool-btn" data-tool="orange">Orange Portal</button>
+      <button class="tool-btn" data-tool="cube">Add Cube</button>
+      <button class="tool-btn" data-tool="ball">Add Ball</button>
+      <button class="clear-btn" id="clear-btn">Clear</button>
+    </div>
+  </header>
+
+  <div class="subbar">
+    <div>Subject: <strong>Cary</strong> | Mode: <strong id="mode-label">Drag</strong></div>
+    <div class="gravity-control">
+      <label for="grav-slider">Gravity: <span id="grav-val">1.0x</span></label>
+      <input type="range" id="grav-slider" min="-1" max="2.5" step="0.1" value="1" />
+    </div>
+  </div>
+
+  <div id="game-wrap">
+    <canvas id="sim"></canvas>
+  </div>
+
+  <div class="bottom-panel">
+    <div class="dpad">
+      <button class="ctrl-btn" id="btn-left">&#9664; Left</button>
+      <button class="ctrl-btn" id="btn-right">Right &#9654;</button>
+    </div>
+    <div class="hint-text">Build Mode: Tap/Drag to place blocks • Tap existing block to remove</div>
+    <button class="ctrl-btn jump-btn" id="btn-jump">&#9650; Jump</button>
+  </div>
+
+  <script>
+    (function renderHeaderLogo() {
+      const g = document.getElementById('logo-blades');
+      const rOuter = 40, rInner = 17;
+      for (let i = 0; i < 8; i++) {
+        const a1 = (i * Math.PI) / 4;
+        const a2 = ((i + 0.72) * Math.PI) / 4;
+        const a3 = ((i + 1.15) * Math.PI) / 4;
+        const p1 = `${50 + rOuter * Math.cos(a1)},${50 + rOuter * Math.sin(a1)}`;
+        const p2 = `${50 + rOuter * Math.cos(a2)},${50 + rOuter * Math.sin(a2)}`;
+        const p3 = `${50 + rInner * Math.cos(a3)},${50 + rInner * Math.sin(a3)}`;
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        poly.setAttribute('points', `${p1} ${p2} ${p3}`);
+        g.appendChild(poly);
+      }
+    })();
+
+    const canvas = document.getElementById('sim');
+    const ctx = canvas.getContext('2d');
+    const wrap = document.getElementById('game-wrap');
+
+    let W = 800, H = 500;
+    function resize() {
+      W = wrap.clientWidth;
+      H = wrap.clientHeight;
+      canvas.width = W;
+      canvas.height = H;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let currentTool = 'drag';
+    let gravityScale = 1.0;
+    const BASE_GRAVITY = 0.55;
+    const MAX_SPEED = 36;
+    const WALL_THICKNESS = 12;
+    const TILE_SIZE = 48;
+
+    // Hidden Build Grid Platforms (Map of "gx,gy" -> { gx, gy, x, y, w, h })
+    const blocks = new Map();
+    let isPaintingBlocks = false;
+    let paintAction = 'add'; // 'add' or 'remove'
+    let hoverCell = null;
+
+    function getGridCell(x, y) {
+      const gx = Math.floor((x - WALL_THICKNESS) / TILE_SIZE);
+      const gy = Math.floor((y - WALL_THICKNESS) / TILE_SIZE);
+      const bx = WALL_THICKNESS + gx * TILE_SIZE;
+      const by = WALL_THICKNESS + gy * TILE_SIZE;
+      return {
+        key: `${gx},${gy}`,
+        gx,
+        gy,
+        x: bx,
+        y: by,
+        w: TILE_SIZE,
+        h: TILE_SIZE
+      };
+    }
+
+    function applyBuildAt(pos, isInitialClick) {
+      const cell = getGridCell(pos.x, pos.y);
+      if (cell.x < WALL_THICKNESS || cell.x + cell.w > W - WALL_THICKNESS + 4 ||
+          cell.y < WALL_THICKNESS || cell.y + cell.h > H - WALL_THICKNESS + 4) {
+        return;
+      }
+      if (isInitialClick) {
+        paintAction = blocks.has(cell.key) ? 'remove' : 'add';
+      }
+      if (paintAction === 'add') {
+        blocks.set(cell.key, cell);
+      } else {
+        blocks.delete(cell.key);
+      }
+    }
+
+    const portals = {
+      blue: { x: 140, y: 120, radius: 34, active: true },
+      orange: { x: 140, y: H - 60, radius: 34, active: true }
+    };
+
+    const cary = {
+      type: 'cary',
+      x: W * 0.5,
+      y: H * 0.4,
+      vx: 0,
+      vy: 0,
+      radius: 18,
+      width: 26,
+      height: 44,
+      onGround: false,
+      facing: 1,
+      exitPortalLock: null,
+      portalCooldown: 0,
+      trail: []
+    };
+
+    let objects = [];
+
+    const keys = { left: false, right: false, jump: false };
+    let draggedEntity = null;
+    let dragOffset = { x: 0, y: 0 };
+
+    const toolButtons = document.querySelectorAll('.tool-btn');
+    const modeLabel = document.getElementById('mode-label');
+    toolButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        toolButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTool = btn.dataset.tool;
+        modeLabel.textContent = btn.textContent.trim();
+        hoverCell = null;
+      });
+    });
+
+    document.getElementById('clear-btn').addEventListener('click', () => {
+      objects = [];
+      blocks.clear();
+    });
+
+    const gravSlider = document.getElementById('grav-slider');
+    const gravVal = document.getElementById('grav-val');
+    gravSlider.addEventListener('input', () => {
+      gravityScale = parseFloat(gravSlider.value);
+      gravVal.textContent = gravityScale.toFixed(1) + 'x';
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') keys.jump = true;
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') keys.jump = false;
+    });
+
+    function bindTouchButton(id, keyName) {
+      const el = document.getElementById(id);
+      const start = (e) => { e.preventDefault(); keys[keyName] = true; el.classList.add('pressed'); };
+      const end = (e) => { e.preventDefault(); keys[keyName] = false; el.classList.remove('pressed'); };
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointerleave', end);
+      el.addEventListener('pointercancel', end);
+    }
+    bindTouchButton('btn-left', 'left');
+    bindTouchButton('btn-right', 'right');
+    bindTouchButton('btn-jump', 'jump');
+
+    function spawnCube(x, y) {
+      const isBlue = Math.random() < 0.5;
+      objects.push({
+        type: 'cube',
+        variant: isBlue ? 'blue' : 'gray',
+        x, y,
+        vx: (Math.random() - 0.5) * 2,
+        vy: 0,
+        size: 36,
+        radius: 18,
+        angle: 0,
+        vAngle: 0,
+        exitPortalLock: null,
+        portalCooldown: 0,
+        trail: []
+      });
+    }
+
+    function spawnBall(x, y) {
+      objects.push({
+        type: 'ball',
+        x, y,
+        vx: (Math.random() - 0.5) * 3,
+        vy: 0,
+        radius: 19,
+        angle: 0,
+        vAngle: 0,
+        exitPortalLock: null,
+        portalCooldown: 0,
+        trail: []
+      });
+    }
+
+    spawnCube(W * 0.5 + 80, H * 0.3);
+    spawnBall(W * 0.5 - 80, H * 0.3);
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      };
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      const pos = getPos(e);
+
+      if (currentTool === 'build') {
+        isPaintingBlocks = true;
+        hoverCell = getGridCell(pos.x, pos.y);
+        applyBuildAt(pos, true);
+        return;
+      }
+      if (currentTool === 'blue') {
+        portals.blue.x = pos.x;
+        portals.blue.y = pos.y;
+        portals.blue.active = true;
+        return;
+      }
+      if (currentTool === 'orange') {
+        portals.orange.x = pos.x;
+        portals.orange.y = pos.y;
+        portals.orange.active = true;
+        return;
+      }
+      if (currentTool === 'cube') {
+        spawnCube(pos.x, pos.y);
+        return;
+      }
+      if (currentTool === 'ball') {
+        spawnBall(pos.x, pos.y);
+        return;
+      }
+
+      if (currentTool === 'drag') {
+        for (let i = objects.length - 1; i >= 0; i--) {
+          const obj = objects[i];
+          if (Math.hypot(pos.x - obj.x, pos.y - obj.y) <= obj.radius + 10) {
+            draggedEntity = obj;
+            dragOffset = { x: obj.x - pos.x, y: obj.y - pos.y };
+            obj.vx = 0;
+            obj.vy = 0;
+            return;
+          }
+        }
+        if (Math.hypot(pos.x - cary.x, pos.y - cary.y) <= 30) {
+          draggedEntity = cary;
+          dragOffset = { x: cary.x - pos.x, y: cary.y - pos.y };
+          cary.vx = 0;
+          cary.vy = 0;
+          return;
+        }
+        for (const key of ['blue', 'orange']) {
+          const p = portals[key];
+          if (Math.hypot(pos.x - p.x, pos.y - p.y) <= p.radius + 8) {
+            draggedEntity = p;
+            dragOffset = { x: p.x - pos.x, y: p.y - pos.y };
+            return;
+          }
+        }
+      }
+    });
+
+    window.addEventListener('pointermove', e => {
+      const pos = getPos(e);
+
+      if (currentTool === 'build') {
+        hoverCell = getGridCell(pos.x, pos.y);
+        if (isPaintingBlocks) {
+          applyBuildAt(pos, false);
+        }
+        return;
+      }
+
+      if (!draggedEntity) return;
+      const nx = pos.x + dragOffset.x;
+      const ny = pos.y + dragOffset.y;
+
+      if (draggedEntity !== portals.blue && draggedEntity !== portals.orange) {
+        draggedEntity.vx = (nx - draggedEntity.x) * 0.45;
+        draggedEntity.vy = (ny - draggedEntity.y) * 0.45;
+      }
+      draggedEntity.x = nx;
+      draggedEntity.y = ny;
+    });
+
+    window.addEventListener('pointerup', () => {
+      draggedEntity = null;
+      isPaintingBlocks = false;
+    });
+
+    function checkPortalTeleport(ent) {
+      if (!portals.blue.active || !portals.orange.active) return;
+
+      if (ent.portalCooldown > 0) {
+        ent.portalCooldown--;
+      }
+
+      const distBlue = Math.hypot(ent.x - portals.blue.x, ent.y - portals.blue.y);
+      const distOrange = Math.hypot(ent.x - portals.orange.x, ent.y - portals.orange.y);
+      const enterRadius = 26;
+      const exitClearRadius = 44;
+
+      if (ent.exitPortalLock === 'orange' && distOrange > exitClearRadius) {
+        ent.exitPortalLock = null;
+      } else if (ent.exitPortalLock === 'blue' && distBlue > exitClearRadius) {
+        ent.exitPortalLock = null;
+      }
+
+      if (draggedEntity === ent || ent.portalCooldown > 0) return;
+
+      if (distBlue < enterRadius && ent.exitPortalLock !== 'blue') {
+        ent.x = portals.orange.x;
+        ent.y = portals.orange.y;
+        ent.exitPortalLock = 'orange';
+        ent.portalCooldown = 5;
+        const spd = Math.hypot(ent.vx, ent.vy);
+        if (spd > 0.5) {
+          ent.x += (ent.vx / spd) * 16;
+          ent.y += (ent.vy / spd) * 16;
+        }
+      } else if (distOrange < enterRadius && ent.exitPortalLock !== 'orange') {
+        ent.x = portals.blue.x;
+        ent.y = portals.blue.y;
+        ent.exitPortalLock = 'blue';
+        ent.portalCooldown = 5;
+        const spd = Math.hypot(ent.vx, ent.vy);
+        if (spd > 0.5) {
+          ent.x += (ent.vx / spd) * 16;
+          ent.y += (ent.vy / spd) * 16;
+        }
+      }
+    }
+
+    // Platform Block Collisions for Cary (AABB vs AABB)
+    function resolveCaryBlockCollisions() {
+      if (draggedEntity === cary || blocks.size === 0) return;
+      const halfW = cary.width / 2;
+      const halfH = cary.height / 2;
+
+      for (const b of blocks.values()) {
+        const bCx = b.x + b.w / 2;
+        const bCy = b.y + b.h / 2;
+        const bHalfW = b.w / 2;
+        const bHalfH = b.h / 2;
+
+        const dx = cary.x - bCx;
+        const dy = cary.y - bCy;
+        const overlapX = (halfW + bHalfW) - Math.abs(dx);
+        const overlapY = (halfH + bHalfH) - Math.abs(dy);
+
+        if (overlapX > 0 && overlapY > 0) {
+          if (overlapX < overlapY) {
+            if (dx > 0) {
+              cary.x += overlapX;
+              if (cary.vx < 0) cary.vx = 0;
+            } else {
+              cary.x -= overlapX;
+              if (cary.vx > 0) cary.vx = 0;
+            }
+          } else {
+            if (dy > 0) {
+              cary.y += overlapY;
+              if (cary.vy < 0) cary.vy = 0;
+              if (gravityScale < 0) cary.onGround = true;
+            } else {
+              cary.y -= overlapY;
+              if (cary.vy > 0) cary.vy = 0;
+              if (gravityScale >= 0) cary.onGround = true;
+            }
+          }
+        }
+      }
+    }
+
+    // Platform Block Collisions for Cubes & Balls (Circle vs AABB)
+    function resolveObjectBlockCollisions(obj) {
+      if (draggedEntity === obj || blocks.size === 0) return;
+      const r = obj.radius;
+      const bounce = obj.type === 'ball' ? 0.82 : 0.42;
+
+      for (const b of blocks.values()) {
+        const closestX = Math.max(b.x, Math.min(obj.x, b.x + b.w));
+        const closestY = Math.max(b.y, Math.min(obj.y, b.y + b.h));
+
+        let dx = obj.x - closestX;
+        let dy = obj.y - closestY;
+        let dist = Math.hypot(dx, dy);
+
+        if (dist === 0) {
+          const bCx = b.x + b.w / 2;
+          const bCy = b.y + b.h / 2;
+          const ox = (b.w / 2 + r) - Math.abs(obj.x - bCx);
+          const oy = (b.h / 2 + r) - Math.abs(obj.y - bCy);
+          if (ox < oy) {
+            obj.x += obj.x >= bCx ? ox : -ox;
+            obj.vx = (obj.x >= bCx ? 1 : -1) * Math.abs(obj.vx) * bounce;
+          } else {
+            obj.y += obj.y >= bCy ? oy : -oy;
+            obj.vy = (obj.y >= bCy ? 1 : -1) * Math.abs(obj.vy) * bounce;
+          }
+          continue;
+        }
+
+        if (dist < r) {
+          const overlap = r - dist;
+          const nx = dx / dist;
+          const ny = dy / dist;
+
+          obj.x += nx * overlap;
+          obj.y += ny * overlap;
+
+          const vn = obj.vx * nx + obj.vy * ny;
+          if (vn < 0) {
+            obj.vx -= (1 + bounce) * vn * nx;
+            obj.vy -= (1 + bounce) * vn * ny;
+
+            // Surface rolling friction & spin
+            if (Math.abs(ny) > 0.7) {
+              obj.vx *= 0.94;
+              obj.vAngle = (ny < 0 ? 1 : -1) * (obj.vx / r);
+            } else if (Math.abs(nx) > 0.7) {
+              obj.vAngle = (nx > 0 ? 1 : -1) * obj.vy * 0.03;
+            }
+          }
+        }
+      }
+    }
+
+    function resolveCaryObjectCollisions() {
+      const halfW = cary.width / 2;
+      const halfH = cary.height / 2;
+
+      for (let i = 0; i < objects.length; i++) {
+        const obj = objects[i];
+        const r = obj.radius;
+
+        const closestX = Math.max(cary.x - halfW, Math.min(obj.x, cary.x + halfW));
+        const closestY = Math.max(cary.y - halfH, Math.min(obj.y, cary.y + halfH));
+
+        let dx = obj.x - closestX;
+        let dy = obj.y - closestY;
+        let dist = Math.hypot(dx, dy);
+
+        if (dist === 0) {
+          const overlapX = halfW + r - Math.abs(obj.x - cary.x);
+          const overlapY = halfH + r - Math.abs(obj.y - cary.y);
+          if (overlapX < overlapY) {
+            dx = obj.x >= cary.x ? 1 : -1;
+            dy = 0;
+            dist = r - overlapX;
+          } else {
+            dx = 0;
+            dy = obj.y >= cary.y ? 1 : -1;
+            dist = r - overlapY;
+          }
+        }
+
+        if (dist < r) {
+          const overlap = r - dist;
+          const nx = dx / (dist || 1);
+          const ny = dy / (dist || 1);
+
+          if (draggedEntity === cary) {
+            obj.x += nx * overlap;
+            obj.y += ny * overlap;
+          } else if (draggedEntity === obj) {
+            cary.x -= nx * overlap;
+            cary.y -= ny * overlap;
+          } else {
+            if (ny > 0.65 && gravityScale >= 0) {
+              cary.y -= ny * overlap;
+            } else if (ny < -0.65 && gravityScale < 0) {
+              cary.y -= ny * overlap;
+            } else {
+              cary.x -= nx * overlap * 0.45;
+              cary.y -= ny * overlap * 0.45;
+              obj.x += nx * overlap * 0.55;
+              obj.y += ny * overlap * 0.55;
+            }
+          }
+
+          if (ny > 0.65 && gravityScale >= 0 && cary.vy >= 0) {
+            cary.onGround = true;
+            cary.vy = 0;
+            cary.x += obj.vx * 0.5;
+          } else if (ny < -0.65 && gravityScale < 0 && cary.vy <= 0) {
+            cary.onGround = true;
+            cary.vy = 0;
+          }
+
+          const rvx = obj.vx - cary.vx;
+          const rvy = obj.vy - cary.vy;
+          const velAlongNormal = rvx * nx + rvy * ny;
+
+          if (velAlongNormal < 0) {
+            const restitution = obj.type === 'ball' ? 0.65 : 0.25;
+            const impulse = -(1 + restitution) * velAlongNormal * 0.55;
+
+            if (draggedEntity !== cary && !(ny > 0.65 && gravityScale >= 0)) {
+              cary.vx -= impulse * nx;
+              cary.vy -= impulse * ny;
+            }
+            if (draggedEntity !== obj) {
+              obj.vx += impulse * nx * 1.15;
+              obj.vy += impulse * ny * 1.15;
+              obj.vAngle += (nx * rvy - ny * rvx) * 0.015;
+            }
+          }
+        }
+      }
+    }
+
+    function update() {
+      const g = BASE_GRAVITY * gravityScale;
+
+      if (draggedEntity !== cary) {
+        const moveAccel = cary.onGround ? 0.85 : 0.45;
+        if (keys.left) {
+          cary.vx -= moveAccel;
+          cary.facing = -1;
+        }
+        if (keys.right) {
+          cary.vx += moveAccel;
+          cary.facing = 1;
+        }
+        if (keys.jump && cary.onGround) {
+          cary.vy = gravityScale >= 0 ? -12.5 : 12.5;
+          cary.onGround = false;
+        }
+
+        cary.vy += g;
+        cary.vx *= cary.onGround ? 0.84 : 0.985;
+
+        cary.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, cary.vx));
+        cary.vy = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, cary.vy));
+
+        cary.x += cary.vx;
+        cary.y += cary.vy;
+        cary.onGround = false;
+
+        resolveCaryBlockCollisions();
+
+        const halfW = cary.width / 2;
+        const halfH = cary.height / 2;
+        if (cary.x - halfW < WALL_THICKNESS) { cary.x = WALL_THICKNESS + halfW; cary.vx = 0; }
+        if (cary.x + halfW > W - WALL_THICKNESS) { cary.x = W - WALL_THICKNESS - halfW; cary.vx = 0; }
+        if (cary.y + halfH > H - WALL_THICKNESS) {
+          cary.y = H - WALL_THICKNESS - halfH;
+          cary.vy = 0;
+          if (gravityScale >= 0) cary.onGround = true;
+        }
+        if (cary.y - halfH < WALL_THICKNESS) {
+          cary.y = WALL_THICKNESS + halfH;
+          cary.vy = 0;
+          if (gravityScale < 0) cary.onGround = true;
+        }
+      }
+
+      for (let i = 0; i < objects.length; i++) {
+        const obj = objects[i];
+        if (draggedEntity !== obj) {
+          obj.vy += g;
+          obj.vx *= 0.992;
+          obj.vy *= 0.995;
+
+          obj.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, obj.vx));
+          obj.vy = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, obj.vy));
+
+          obj.x += obj.vx;
+          obj.y += obj.vy;
+          obj.angle += obj.vAngle;
+
+          resolveObjectBlockCollisions(obj);
+
+          const bounce = obj.type === 'ball' ? 0.82 : 0.42;
+          const r = obj.radius;
+
+          if (obj.x - r < WALL_THICKNESS) {
+            obj.x = WALL_THICKNESS + r;
+            obj.vx = Math.abs(obj.vx) * bounce;
+            obj.vAngle = obj.vy * 0.03;
+          }
+          if (obj.x + r > W - WALL_THICKNESS) {
+            obj.x = W - WALL_THICKNESS - r;
+            obj.vx = -Math.abs(obj.vx) * bounce;
+            obj.vAngle = -obj.vy * 0.03;
+          }
+          if (obj.y + r > H - WALL_THICKNESS) {
+            obj.y = H - WALL_THICKNESS - r;
+            obj.vy = -Math.abs(obj.vy) * bounce;
+            obj.vx *= 0.92;
+            obj.vAngle = obj.vx / r;
+          }
+          if (obj.y - r < WALL_THICKNESS) {
+            obj.y = WALL_THICKNESS + r;
+            obj.vy = Math.abs(obj.vy) * bounce;
+            obj.vx *= 0.92;
+            obj.vAngle = -obj.vx / r;
+          }
+        }
+      }
+
+      resolveCaryObjectCollisions();
+      resolveCaryBlockCollisions();
+
+      for (let i = 0; i < objects.length; i++) {
+        for (let j = i + 1; j < objects.length; j++) {
+          const a = objects[i];
+          const b = objects[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = a.radius + b.radius;
+          if (dist > 0 && dist < minDist) {
+            const overlap = (minDist - dist) * 0.5;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            if (draggedEntity !== a) { a.x -= nx * overlap; a.y -= ny * overlap; }
+            if (draggedEntity !== b) { b.x += nx * overlap; b.y += ny * overlap; }
+
+            const kx = a.vx - b.vx;
+            const ky = a.vy - b.vy;
+            const p = (nx * kx + ny * ky) * 0.85;
+            if (p > 0) {
+              if (draggedEntity !== a) { a.vx -= p * nx; a.vy -= p * ny; }
+              if (draggedEntity !== b) { b.vx += p * nx; b.vy += p * ny; }
+            }
+          }
+        }
+      }
+
+      const halfW = cary.width / 2;
+      const halfH = cary.height / 2;
+      if (cary.x - halfW < WALL_THICKNESS) { cary.x = WALL_THICKNESS + halfW; }
+      if (cary.x + halfW > W - WALL_THICKNESS) { cary.x = W - WALL_THICKNESS - halfW; }
+      if (cary.y + halfH > H - WALL_THICKNESS) { cary.y = H - WALL_THICKNESS - halfH; if (gravityScale >= 0) cary.onGround = true; }
+      if (cary.y - halfH < WALL_THICKNESS) { cary.y = WALL_THICKNESS + halfH; if (gravityScale < 0) cary.onGround = true; }
+
+      checkPortalTeleport(cary);
+      recordTrail(cary);
+      for (let i = 0; i < objects.length; i++) {
+        checkPortalTeleport(objects[i]);
+        recordTrail(objects[i]);
+      }
+    }
+
+    function recordTrail(ent) {
+      const spd = Math.hypot(ent.vx, ent.vy);
+      if (spd > 10) {
+        ent.trail.push({ x: ent.x, y: ent.y });
+        if (ent.trail.length > 10) ent.trail.shift();
+      } else if (ent.trail.length > 0) {
+        ent.trail.shift();
+      }
+    }
+
+    function drawChamberBackground() {
+      ctx.fillStyle = '#e5e9f0';
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle background tile lines (hidden build grid matches these 48x48 cells)
+      ctx.strokeStyle = currentTool === 'build' ? '#94a3b8' : '#cbd5e1';
+      ctx.lineWidth = currentTool === 'build' ? 1.2 : 1;
+      for (let x = WALL_THICKNESS; x < W; x += TILE_SIZE) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      for (let y = WALL_THICKNESS; y < H; y += TILE_SIZE) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+      // Dark Aperture Chamber Walls
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, 0, W, WALL_THICKNESS);
+      ctx.fillRect(0, H - WALL_THICKNESS, W, WALL_THICKNESS);
+      ctx.fillRect(0, 0, WALL_THICKNESS, H);
+      ctx.fillRect(W - WALL_THICKNESS, 0, WALL_THICKNESS, H);
+
+      // Subtle Wall Watermark
+      ctx.save();
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.14)';
+      ctx.font = '900 28px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('APERTURE SCIENCE // DASTC', W / 2, H / 2 - 10);
+      ctx.font = '700 14px Segoe UI, sans-serif';
+      ctx.fillText('TEST CHAMBER 01 — SUBJECT: CARY', W / 2, H / 2 + 14);
+      ctx.restore();
+    }
+
+    function drawBuildBlocks() {
+      for (const b of blocks.values()) {
+        ctx.save();
+        // Aperture heavy dark-slate test chamber block
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+
+        // Beveled inner panel
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(b.x + 4, b.y + 4, b.w - 8, b.h - 8);
+
+        // Clean border & corner rivets
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(b.x + 6, b.y + 6, 3, 3);
+        ctx.fillRect(b.x + b.w - 9, b.y + 6, 3, 3);
+        ctx.fillRect(b.x + 6, b.y + b.h - 9, 3, 3);
+        ctx.fillRect(b.x + b.w - 9, b.y + b.h - 9, 3, 3);
+        ctx.restore();
+      }
+
+      // Ghost preview cell while in Build mode
+      if (currentTool === 'build' && hoverCell) {
+        const exists = blocks.has(hoverCell.key);
+        ctx.save();
+        ctx.fillStyle = exists ? 'rgba(239, 68, 68, 0.28)' : 'rgba(16, 185, 129, 0.28)';
+        ctx.strokeStyle = exists ? '#ef4444' : '#10b981';
+        ctx.lineWidth = 2;
+        ctx.fillRect(hoverCell.x, hoverCell.y, hoverCell.w, hoverCell.h);
+        ctx.strokeRect(hoverCell.x + 1, hoverCell.y + 1, hoverCell.w - 2, hoverCell.h - 2);
+        ctx.restore();
+      }
+    }
+
+    function drawPortal(p, colorPrimary, colorGlow) {
+      if (!p.active) return;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, p.radius + 12);
+      grad.addColorStop(0, '#0f172a');
+      grad.addColorStop(0.65, colorPrimary);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.radius + 10, (p.radius + 10) * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = colorGlow;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.radius - 4, (p.radius - 4) * 0.48, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawHeart(x, y, size, fill) {
+      ctx.save();
+      ctx.translate(x, y - size * 0.15);
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      const topCurveHeight = size * 0.3;
+      ctx.moveTo(0, topCurveHeight);
+      ctx.bezierCurveTo(0, 0, -size / 2, 0, -size / 2, topCurveHeight);
+      ctx.bezierCurveTo(-size / 2, (size + topCurveHeight) / 2, 0, (size + topCurveHeight) / 1.4, 0, size);
+      ctx.bezierCurveTo(0, (size + topCurveHeight) / 1.4, size / 2, (size + topCurveHeight) / 2, size / 2, topCurveHeight);
+      ctx.bezierCurveTo(size / 2, 0, 0, 0, 0, topCurveHeight);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCube(obj) {
+      ctx.save();
+      ctx.translate(obj.x, obj.y);
+      ctx.rotate(obj.angle);
+
+      const s = obj.size;
+      const half = s / 2;
+      const isBlue = obj.variant === 'blue';
+
+      ctx.fillStyle = isBlue ? '#3b82f6' : '#64748b';
+      ctx.strokeStyle = isBlue ? '#1d4ed8' : '#334155';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-half, -half, s, s, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isBlue ? '#93c5fd' : '#cbd5e1';
+      ctx.fillRect(-half + 6, -half + 6, s - 12, s - 12);
+
+      ctx.fillStyle = isBlue ? '#2563eb' : '#475569';
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawHeart(0, -4, 12, isBlue ? '#facc15' : '#f472b6');
+
+      ctx.restore();
+    }
+
+    function drawApertureBall(obj) {
+      ctx.save();
+      ctx.translate(obj.x, obj.y);
+      ctx.rotate(obj.angle);
+
+      const r = obj.radius;
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const rOuter = r - 3;
+      const rInner = r * 0.42;
+      ctx.fillStyle = '#0f172a';
+      for (let i = 0; i < 8; i++) {
+        const a1 = (i * Math.PI) / 4;
+        const a2 = ((i + 0.72) * Math.PI) / 4;
+        const a3 = ((i + 1.15) * Math.PI) / 4;
+
+        ctx.beginPath();
+        ctx.moveTo(rOuter * Math.cos(a1), rOuter * Math.sin(a1));
+        ctx.lineTo(rOuter * Math.cos(a2), rOuter * Math.sin(a2));
+        ctx.lineTo(rInner * Math.cos(a3), rInner * Math.sin(a3));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawCary() {
+      ctx.save();
+      ctx.translate(cary.x, cary.y);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 11px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Cary', 0, -28);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(-9, 10, 7, 12, 3);
+      ctx.roundRect(2, 10, 7, 12, 3);
+      ctx.fill();
+
+      ctx.fillStyle = '#ea580c';
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-11, -6, 22, 19, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-7, -6, 14, 6);
+
+      ctx.fillStyle = '#fed7aa';
+      ctx.strokeStyle = '#7c2d12';
+      ctx.beginPath();
+      ctx.arc(0, -14, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(0, -16, 9, Math.PI, 0);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(cary.facing * 4, -13, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawTrails(ent, color) {
+      for (let i = 0; i < ent.trail.length; i++) {
+        const t = ent.trail[i];
+        const ratio = (i + 1) / ent.trail.length;
+        ctx.fillStyle = color.replace('ALPHA', (ratio * 0.25).toFixed(2));
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, 12 * ratio, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function render() {
+      drawChamberBackground();
+      drawBuildBlocks();
+
+      drawPortal(portals.blue, '#0284c7', '#7dd3fc');
+      drawPortal(portals.orange, '#ea580c', '#fdba74');
+
+      drawTrails(cary, 'rgba(234, 88, 12, ALPHA)');
+      for (const obj of objects) {
+        drawTrails(obj, 'rgba(56, 189, 248, ALPHA)');
+        if (obj.type === 'cube') drawCube(obj);
+        else drawApertureBall(obj);
+      }
+
+      drawCary();
+    }
+
+    function loop() {
+      update();
+      render();
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
