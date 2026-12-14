@@ -50,6 +50,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+      align-items: center;
     }
     button.tool-btn {
       background: #262f3d;
@@ -82,6 +83,21 @@
       color: #06281e;
       box-shadow: 0 0 8px rgba(16, 185, 129, 0.4);
     }
+    button.io-btn {
+      background: #1e293b;
+      color: #7dd3fc;
+      border: 1.5px solid #0284c7;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    button.io-btn:hover {
+      background: #0f172a;
+      border-color: #38bdf8;
+    }
     button.clear-btn {
       background: #7f1d1d;
       color: #fecaca;
@@ -104,6 +120,16 @@
       font-size: 12px;
       color: #94a3b8;
       border-bottom: 1px solid #262e3b;
+      gap: 8px;
+    }
+    #status-toast {
+      color: #34d399;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    #status-toast.visible {
+      opacity: 1;
     }
     .gravity-control {
       display: flex;
@@ -170,7 +196,7 @@
       color: #94a3b8;
       text-align: center;
     }
-    @media (max-width: 600px) {
+    @media (max-width: 680px) {
       .hint-text { display: none; }
       .ctrl-btn { min-width: 64px; height: 46px; }
     }
@@ -194,12 +220,15 @@
       <button class="tool-btn" data-tool="orange">Orange Portal</button>
       <button class="tool-btn" data-tool="cube">Add Cube</button>
       <button class="tool-btn" data-tool="ball">Add Ball</button>
+      <button class="io-btn" id="save-btn" title="Download chamber as .ppsave">Save .ppsave</button>
+      <button class="io-btn" id="load-btn" title="Load a .ppsave file">Load .ppsave</button>
+      <input type="file" id="load-input" accept=".ppsave,application/json" style="display:none" />
       <button class="clear-btn" id="clear-btn">Clear</button>
     </div>
   </header>
 
   <div class="subbar">
-    <div>Subject: <strong>Cary</strong> | Mode: <strong id="mode-label">Drag</strong></div>
+    <div>Subject: <strong>Cary</strong> | Mode: <strong id="mode-label">Drag</strong> <span id="status-toast"></span></div>
     <div class="gravity-control">
       <label for="grav-slider">Gravity: <span id="grav-val">1.0x</span></label>
       <input type="range" id="grav-slider" min="-1" max="2.5" step="0.1" value="1" />
@@ -215,7 +244,7 @@
       <button class="ctrl-btn" id="btn-left">&#9664; Left</button>
       <button class="ctrl-btn" id="btn-right">Right &#9654;</button>
     </div>
-    <div class="hint-text">Build Mode: Tap/Drag to place blocks • Tap existing block to remove</div>
+    <div class="hint-text">Build Mode: Tap/Drag to place blocks &bull; Save/Load .ppsave chambers anytime</div>
     <button class="ctrl-btn jump-btn" id="btn-jump">&#9650; Jump</button>
   </div>
 
@@ -239,6 +268,18 @@
     const canvas = document.getElementById('sim');
     const ctx = canvas.getContext('2d');
     const wrap = document.getElementById('game-wrap');
+    const statusToast = document.getElementById('status-toast');
+    let toastTimer = null;
+
+    function showStatus(msg, isError = false) {
+      statusToast.textContent = `• ${msg}`;
+      statusToast.style.color = isError ? '#f87171' : '#34d399';
+      statusToast.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        statusToast.classList.remove('visible');
+      }, 3000);
+    }
 
     let W = 800, H = 500;
     function resize() {
@@ -257,26 +298,27 @@
     const WALL_THICKNESS = 12;
     const TILE_SIZE = 48;
 
-    // Hidden Build Grid Platforms (Map of "gx,gy" -> { gx, gy, x, y, w, h })
     const blocks = new Map();
     let isPaintingBlocks = false;
-    let paintAction = 'add'; // 'add' or 'remove'
+    let paintAction = 'add';
     let hoverCell = null;
 
-    function getGridCell(x, y) {
-      const gx = Math.floor((x - WALL_THICKNESS) / TILE_SIZE);
-      const gy = Math.floor((y - WALL_THICKNESS) / TILE_SIZE);
-      const bx = WALL_THICKNESS + gx * TILE_SIZE;
-      const by = WALL_THICKNESS + gy * TILE_SIZE;
+    function makeCellFromGrid(gx, gy) {
       return {
         key: `${gx},${gy}`,
         gx,
         gy,
-        x: bx,
-        y: by,
+        x: WALL_THICKNESS + gx * TILE_SIZE,
+        y: WALL_THICKNESS + gy * TILE_SIZE,
         w: TILE_SIZE,
         h: TILE_SIZE
       };
+    }
+
+    function getGridCell(x, y) {
+      const gx = Math.floor((x - WALL_THICKNESS) / TILE_SIZE);
+      const gy = Math.floor((y - WALL_THICKNESS) / TILE_SIZE);
+      return makeCellFromGrid(gx, gy);
     }
 
     function applyBuildAt(pos, isInitialClick) {
@@ -337,6 +379,7 @@
     document.getElementById('clear-btn').addEventListener('click', () => {
       objects = [];
       blocks.clear();
+      showStatus('Chamber cleared');
     });
 
     const gravSlider = document.getElementById('grav-slider');
@@ -346,6 +389,176 @@
       gravVal.textContent = gravityScale.toFixed(1) + 'x';
     });
 
+    // Save & Load System (.ppsave)
+    function exportPPSave() {
+      const saveData = {
+        format: 'portal-playground-save',
+        version: 1,
+        savedAt: new Date().toISOString(),
+        chamberDimensions: { width: W, height: H },
+        gravityScale: gravityScale,
+        cary: {
+          x: cary.x,
+          y: cary.y,
+          vx: cary.vx,
+          vy: cary.vy,
+          facing: cary.facing
+        },
+        portals: {
+          blue: {
+            x: portals.blue.x,
+            y: portals.blue.y,
+            active: portals.blue.active
+          },
+          orange: {
+            x: portals.orange.x,
+            y: portals.orange.y,
+            active: portals.orange.active
+          }
+        },
+        buildBlocks: Array.from(blocks.values()).map(b => ({
+          gx: b.gx,
+          gy: b.gy
+        })),
+        objects: objects.map(obj => ({
+          type: obj.type,
+          variant: obj.variant || null,
+          x: obj.x,
+          y: obj.y,
+          vx: obj.vx,
+          vy: obj.vy,
+          angle: obj.angle,
+          vAngle: obj.vAngle
+        }))
+      };
+
+      const jsonStr = JSON.stringify(saveData, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      a.href = url;
+      a.download = `chamber-${stamp}.ppsave`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showStatus('Saved .ppsave file');
+    }
+
+    function importPPSave(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data.format !== 'portal-playground-save' || !data.portals || !Array.isArray(data.objects)) {
+            throw new Error('Invalid .ppsave structure');
+          }
+
+          // Restore gravity
+          if (typeof data.gravityScale === 'number') {
+            gravityScale = Math.max(-1, Math.min(2.5, data.gravityScale));
+            gravSlider.value = gravityScale;
+            gravVal.textContent = gravityScale.toFixed(1) + 'x';
+          }
+
+          // Restore Portals
+          if (data.portals.blue) {
+            portals.blue.x = Math.max(24, Math.min(W - 24, Number(data.portals.blue.x) || 140));
+            portals.blue.y = Math.max(24, Math.min(H - 24, Number(data.portals.blue.y) || 120));
+            portals.blue.active = data.portals.blue.active !== false;
+          }
+          if (data.portals.orange) {
+            portals.orange.x = Math.max(24, Math.min(W - 24, Number(data.portals.orange.x) || 140));
+            portals.orange.y = Math.max(24, Math.min(H - 24, Number(data.portals.orange.y) || H - 60));
+            portals.orange.active = data.portals.orange.active !== false;
+          }
+
+          // Restore Cary
+          if (data.cary) {
+            cary.x = Math.max(26, Math.min(W - 26, Number(data.cary.x) || W * 0.5));
+            cary.y = Math.max(34, Math.min(H - 34, Number(data.cary.y) || H * 0.4));
+            cary.vx = Number(data.cary.vx) || 0;
+            cary.vy = Number(data.cary.vy) || 0;
+            cary.facing = data.cary.facing === -1 ? -1 : 1;
+            cary.exitPortalLock = null;
+            cary.portalCooldown = 0;
+            cary.trail = [];
+          }
+
+          // Restore Build Blocks
+          blocks.clear();
+          if (Array.isArray(data.buildBlocks)) {
+            for (const b of data.buildBlocks) {
+              if (typeof b.gx === 'number' && typeof b.gy === 'number') {
+                const cell = makeCellFromGrid(Math.floor(b.gx), Math.floor(b.gy));
+                blocks.set(cell.key, cell);
+              }
+            }
+          }
+
+          // Restore Cubes & Balls
+          objects = [];
+          for (const item of data.objects) {
+            if (item.type === 'cube') {
+              objects.push({
+                type: 'cube',
+                variant: item.variant === 'blue' ? 'blue' : 'gray',
+                x: Number(item.x) || W * 0.5,
+                y: Number(item.y) || H * 0.3,
+                vx: Number(item.vx) || 0,
+                vy: Number(item.vy) || 0,
+                size: 36,
+                radius: 18,
+                angle: Number(item.angle) || 0,
+                vAngle: Number(item.vAngle) || 0,
+                exitPortalLock: null,
+                portalCooldown: 0,
+                trail: []
+              });
+            } else if (item.type === 'ball') {
+              objects.push({
+                type: 'ball',
+                x: Number(item.x) || W * 0.5,
+                y: Number(item.y) || H * 0.3,
+                vx: Number(item.vx) || 0,
+                vy: Number(item.vy) || 0,
+                radius: 19,
+                angle: Number(item.angle) || 0,
+                vAngle: Number(item.vAngle) || 0,
+                exitPortalLock: null,
+                portalCooldown: 0,
+                trail: []
+              });
+            }
+          }
+
+          draggedEntity = null;
+          showStatus(`Loaded ${file.name}`);
+        } catch (err) {
+          showStatus('Failed to load .ppsave file', true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    const saveBtn = document.getElementById('save-btn');
+    const loadBtn = document.getElementById('load-btn');
+    const loadInput = document.getElementById('load-input');
+
+    saveBtn.addEventListener('click', exportPPSave);
+    loadBtn.addEventListener('click', () => {
+      loadInput.value = '';
+      loadInput.click();
+    });
+    loadInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        importPPSave(e.target.files[0]);
+      }
+    });
+
+    // Keyboard & Touch Controls
     window.addEventListener('keydown', e => {
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
@@ -544,7 +757,6 @@
       }
     }
 
-    // Platform Block Collisions for Cary (AABB vs AABB)
     function resolveCaryBlockCollisions() {
       if (draggedEntity === cary || blocks.size === 0) return;
       const halfW = cary.width / 2;
@@ -585,7 +797,6 @@
       }
     }
 
-    // Platform Block Collisions for Cubes & Balls (Circle vs AABB)
     function resolveObjectBlockCollisions(obj) {
       if (draggedEntity === obj || blocks.size === 0) return;
       const r = obj.radius;
@@ -627,7 +838,6 @@
             obj.vx -= (1 + bounce) * vn * nx;
             obj.vy -= (1 + bounce) * vn * ny;
 
-            // Surface rolling friction & spin
             if (Math.abs(ny) > 0.7) {
               obj.vx *= 0.94;
               obj.vAngle = (ny < 0 ? 1 : -1) * (obj.vx / r);
@@ -871,7 +1081,6 @@
       ctx.fillStyle = '#e5e9f0';
       ctx.fillRect(0, 0, W, H);
 
-      // Subtle background tile lines (hidden build grid matches these 48x48 cells)
       ctx.strokeStyle = currentTool === 'build' ? '#94a3b8' : '#cbd5e1';
       ctx.lineWidth = currentTool === 'build' ? 1.2 : 1;
       for (let x = WALL_THICKNESS; x < W; x += TILE_SIZE) {
@@ -887,14 +1096,12 @@
         ctx.stroke();
       }
 
-      // Dark Aperture Chamber Walls
       ctx.fillStyle = '#334155';
       ctx.fillRect(0, 0, W, WALL_THICKNESS);
       ctx.fillRect(0, H - WALL_THICKNESS, W, WALL_THICKNESS);
       ctx.fillRect(0, 0, WALL_THICKNESS, H);
       ctx.fillRect(W - WALL_THICKNESS, 0, WALL_THICKNESS, H);
 
-      // Subtle Wall Watermark
       ctx.save();
       ctx.fillStyle = 'rgba(100, 116, 139, 0.14)';
       ctx.font = '900 28px Segoe UI, sans-serif';
@@ -908,15 +1115,12 @@
     function drawBuildBlocks() {
       for (const b of blocks.values()) {
         ctx.save();
-        // Aperture heavy dark-slate test chamber block
         ctx.fillStyle = '#334155';
         ctx.fillRect(b.x, b.y, b.w, b.h);
 
-        // Beveled inner panel
         ctx.fillStyle = '#475569';
         ctx.fillRect(b.x + 4, b.y + 4, b.w - 8, b.h - 8);
 
-        // Clean border & corner rivets
         ctx.strokeStyle = '#1e293b';
         ctx.lineWidth = 2;
         ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
@@ -929,7 +1133,6 @@
         ctx.restore();
       }
 
-      // Ghost preview cell while in Build mode
       if (currentTool === 'build' && hoverCell) {
         const exists = blocks.has(hoverCell.key);
         ctx.save();
